@@ -58,3 +58,28 @@ test('backup: exporta e importa sem perda; rejeita arquivos inválidos', async (
   const bad = JSON.parse(exportTrip(data)); bad.data.expenses[0].fxRate = 0;
   assert.throws(() => parseBackup(JSON.stringify(bad)), /Gastos inválidos/);
 });
+
+test('busca de endereço: monta a consulta e converte o resultado', async () => {
+  const { searchPlaces } = await import('../src/lib/geocode.ts');
+  let url = '';
+  const fake = (async (u: string) => { url = u; return { ok: true, json: async () => [{ name: 'Levain Bakery', display_name: 'Levain Bakery, 167 W 74th St, New York', lat: '40.7799', lon: '-73.9803' }, { display_name: 'X', lat: 'nan', lon: '1' }] }; }) as unknown as typeof fetch;
+  const r = await searchPlaces('Levain Bakery', { lat: 40.75, lng: -73.98 }, fake);
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0], { name: 'Levain Bakery', address: 'Levain Bakery, 167 W 74th St, New York', lat: 40.7799, lng: -73.9803 });
+  assert.match(url, /nominatim\.openstreetmap\.org\/search\?q=Levain\+Bakery/);
+  assert.match(url, /viewbox=/);
+  assert.deepEqual(await searchPlaces('ab', undefined, fake), []);
+});
+
+test('backup leva voos e hotéis; backup antigo sem eles continua válido', async () => {
+  const { exportTrip, parseBackup } = await import('../src/lib/backup.ts');
+  const { seedDays, seedExpenses, seedSaved, BUDGET, FLIGHTS, CITIES } = await import('../src/data/seed.ts');
+  const base = { days: seedDays(), archived: [], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] };
+  const hotels = { ORL: { ...CITIES.ORL.hotel, address: 'Rua A' }, NYC: CITIES.NYC.hotel };
+  const full = parseBackup(exportTrip({ ...base, flights: [{ ...FLIGHTS[0], locator: 'XYZ9' }], hotels }));
+  assert.equal(full.data.flights?.[0].locator, 'XYZ9');
+  assert.equal(full.data.hotels?.ORL.address, 'Rua A');
+  const old = parseBackup(exportTrip(base));
+  assert.equal(old.data.flights, undefined);
+  assert.equal(old.data.hotels, undefined);
+});

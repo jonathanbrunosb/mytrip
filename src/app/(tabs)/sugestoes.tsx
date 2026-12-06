@@ -19,7 +19,7 @@ export default function Sugestoes() {
   const row = (x: Suggestion, i: number, arr: Suggestion[]) => { const status = st.suggestionStatus[x.id]; return (
     <ListRow key={x.id} last={i === arr.length - 1} onPress={() => setOpen(x)} left={<CatIcon cat={SUGGESTION_KIND[x.kind]} />} title={x.name}
       subtitle={<View style={{ gap: 4, marginTop: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="star" size={13} color="#F59E0B" /><Text style={{ color: t.ink, fontSize: 13, fontWeight: '600' }}>{x.rating.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}</Text><Text style={{ color: t.muted, fontSize: 13 }}>· {'$'.repeat(x.price)} · {distanceKm(CITIES[x.city].hotel, x.place).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km do hotel</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="star" size={13} color="#F59E0B" /><Text style={{ color: t.ink, fontSize: 13, fontWeight: '600' }}>{x.rating.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}</Text><Text style={{ color: t.muted, fontSize: 13 }}>· {'$'.repeat(x.price)} · {distanceKm(st.hotels[x.city], x.place).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km do hotel</Text></View>
         <Text style={{ color: t.muted, fontSize: 13 }}>{x.why}</Text>
       </View>}
       right={status && status !== 'descartada' ? <Icon name={STATUS[status].icon} size={22} color={status === 'quero' ? t.accent : t.ok} /> : <Text style={{ color: t.muted, fontSize: 13 }}>{x.costUsd ? `~US$ ${x.costUsd}` : "livre"}</Text>} />

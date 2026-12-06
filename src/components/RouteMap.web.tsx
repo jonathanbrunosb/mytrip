@@ -1,30 +1,46 @@
-import { useState } from 'react';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
+import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import { useTheme } from '../theme.ts';
 import type { Place } from '../types.ts';
 
-/** Web: mapa esquemático projetado das coordenadas reais (o Google Maps JS exige chave e cobrança; fica para produção). */
+/**
+ * Web: mapa real com Leaflet + OpenStreetMap (gratuito, sem chave).
+ * Marcadores são divIcons (HTML/CSS), não imagens: não dependem dos PNGs padrão do Leaflet, que quebram em bundlers.
+ */
+const pin = (label: string, bg: string) => L.divIcon({
+  className: '',
+  html: `<div style="width:28px;height:28px;border-radius:50%;background:${bg};color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font:700 13px system-ui,sans-serif">${label}</div>`,
+  iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14],
+});
+
+function Fit({ pts }: { pts: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (pts.length === 1) map.setView(pts[0], 14);
+    else map.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 15 });
+  }, [map, JSON.stringify(pts)]);
+  return null;
+}
+
 export default function RouteMap({ hotel, stops }: { hotel: Place; stops: Place[] }) {
-  const t = useTheme(), [w, setW] = useState(0), h = 300, pad = 28, pts = [hotel, ...stops];
-  const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
-  const [mx, Mx, my, My] = [Math.min(...lngs), Math.max(...lngs), Math.min(...lats), Math.max(...lats)];
-  const sc = Math.min((w - pad * 2) / (Mx - mx || 0.01), (h - pad * 2) / (My - my || 0.01));
-  const X = (p: Place) => pad + (p.lng - mx) * sc + (w - pad * 2 - (Mx - mx) * sc) / 2;
-  const Y = (p: Place) => h - pad - (p.lat - my) * sc - (h - pad * 2 - (My - my) * sc) / 2;
+  const t = useTheme();
+  const all = [hotel, ...stops], pts = all.map(p => [p.lat, p.lng] as [number, number]);
+  const icons = useMemo(() => all.map((_, i) => pin(i ? String(i) : 'H', i ? t.brand : t.accent)), [all.length, t.brand, t.accent]);
   return (
-    <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
-      {w > 0 && (
-        <Svg width={w} height={h}>
-          <Path d={pts.map((p, i) => `${i ? 'L' : 'M'}${X(p)} ${Y(p)}`).join(' ')} stroke={t.accent} strokeWidth={3} strokeDasharray="7 6" fill="none" strokeLinecap="round" />
-          {pts.map((p, i) => (
-            <G key={i} transform={`translate(${X(p)},${Y(p)})`}>
-              <Circle r={13} fill={i ? t.brand : t.accent} stroke="#fff" strokeWidth={2} />
-              <SvgText fill="#fff" fontSize={12} fontWeight="800" textAnchor="middle" y={4.5}>{i ? String(i) : 'H'}</SvgText>
-            </G>
-          ))}
-        </Svg>
-      )}
+    <View style={{ height: 340, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.line }}>
+      <MapContainer center={pts[0]} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' maxZoom={19} />
+        <Polyline positions={pts} pathOptions={{ color: t.accent, weight: 4, dashArray: '8 8', opacity: 0.9 }} />
+        {all.map((p, i) => (
+          <Marker key={`${i}-${p.lat}-${p.lng}`} position={[p.lat, p.lng]} icon={icons[i]}>
+            <Popup>{i ? `${i}. ` : ''}{p.name}</Popup>
+          </Marker>
+        ))}
+        <Fit pts={pts} />
+      </MapContainer>
     </View>
   );
 }

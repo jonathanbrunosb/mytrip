@@ -11,4 +11,4 @@ export interface SavedPost { id: string; author: string; summary: string; url: s
 export interface Suggestion { id: string; city: CityCode; kind: 'comer' | 'comprar' | 'viver'; name: string; rating: number; price: 1 | 2 | 3; costUsd: number; why: string; place: Place }
 export type SuggestionStatus = 'quero' | 'fui' | 'descartada';
 export interface Expense { id: string; date: string; description: string; category: Category; person: string; amount: number; currency: Currency; fxRate: number }
-export interface Flight { id: string; date: string; route: string; times: string; locator?: string }
+export interface Flight { id: string; date: string; route: string; times: string; flightNo?: string; locator?: string }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import PlaceSearch from '../../components/PlaceSearch.tsx';
 import RouteMap from '../../components/RouteMap';
 import { ActionList, Body, CatIcon, Empty, Fab, FormRow, Group, Header, HeaderButton, Icon, Input, Label, ListRow, Note, Page, Pill, SectionHeader, Sheet } from '../../components/ui.tsx';
 import { CITIES, TRAVELERS } from '../../data/seed.ts';
@@ -7,7 +8,7 @@ import { stopStyle } from '../../lib/categories.ts';
 import { distanceKm, mapsUrl, recommendLeg, wazeUrl, type Leg } from '../../lib/geo.ts';
 import { useTrip } from '../../store.ts';
 import { space, useTheme } from '../../theme.ts';
-import type { Item } from '../../types.ts';
+import type { Item, Place } from '../../types.ts';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const longDate = (d: string) => cap(new Date(`${d}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -17,7 +18,7 @@ const LEG_ICON: Record<Leg['mode'], string> = { 'mesmo local': 'pin-outline', 'a
 const ORIGIN: Partial<Record<Item['origin'], { label: string; color?: string }>> = { instagram: { label: 'Instagram' }, voo: { label: 'Voo' }, sugestao: { label: 'Sugestão' } };
 
 export default function Roteiro() {
-  const t = useTheme(), s = useTrip(), day = s.days[s.selectedDay], city = CITIES[day.city];
+  const t = useTheme(), s = useTrip(), day = s.days[s.selectedDay], city = { ...CITIES[day.city], hotel: s.hotels[day.city] };
   const [active, setActive] = useState<number | null>(null), [editing, setEditing] = useState<{ item?: Item } | null>(null), [moving, setMoving] = useState<number | null>(null);
   let prev = city.hotel, km = 0;
   const legs = day.items.map(it => { const d = distanceKm(prev, it.place); km += d; prev = it.place; return { km: d, leg: recommendLeg(d, day.city, TRAVELERS.length) }; });
@@ -108,19 +109,20 @@ export default function Roteiro() {
 }
 
 function ItemSheet({ item, onClose }: { item?: Item; onClose: () => void }) {
-  const t = useTheme(), s = useTrip(), city = CITIES[s.days[s.selectedDay].city];
+  const t = useTheme(), s = useTrip(), city = { ...CITIES[s.days[s.selectedDay].city], hotel: s.hotels[s.days[s.selectedDay].city] };
   const [f, setF] = useState({ name: item?.place.name ?? '', address: item?.place.address ?? '', time: item?.time ?? '12:00', dur: String(item?.durationMin ?? 60), cost: String(item?.costUsd ?? 0), day: s.selectedDay });
+  const [geo, setGeo] = useState<Place | null>(null);
   const valid = !!f.name.trim() && /^([01]\d|2[0-3]):[0-5]\d$/.test(f.time);
   const save = () => {
     if (!valid) return;
     s.upsertItem(f.day, { id: item?.id, time: f.time, durationMin: Number(f.dur) || 0, costUsd: Number(f.cost.replace(',', '.')) || 0, origin: item?.origin ?? 'manual', note: item?.note,
-      place: { ...(item?.place ?? city.hotel), name: f.name.trim(), address: f.address.trim() || undefined } }, item ? s.selectedDay : undefined);
+      place: geo ? { ...geo, name: f.name.trim() } : { ...(item?.place ?? city.hotel), name: f.name.trim(), address: f.address.trim() || undefined } }, item ? s.selectedDay : undefined);
     onClose();
   };
   return (
     <Sheet visible title={item ? 'Editar parada' : 'Nova parada'} onClose={onClose} action={{ label: 'Guardar', onPress: save, disabled: !valid }}>
       <FormRow icon="pencil"><Input value={f.name} onChangeText={name => setF({ ...f, name })} placeholder="Nome do lugar" autoFocus={!item} /></FormRow>
-      <FormRow icon="location-outline"><Input value={f.address} onChangeText={address => setF({ ...f, address })} placeholder="Endereço (opcional)" /></FormRow>
+      <FormRow icon="location-outline"><PlaceSearch initial={f.address || f.name} near={city.hotel} onPick={p => { setGeo(p); setF({ ...f, name: f.name || p.name, address: p.address ?? '' }); }} />{geo && <Text style={{ color: t.ok, fontSize: 13, marginTop: 4 }}>Localização definida no mapa.</Text>}</FormRow>
       <FormRow icon="time-outline">
         <View style={{ flexDirection: 'row', gap: space(4) }}>
           <View style={{ flex: 1 }}><Label>Horário</Label><Input value={f.time} onChangeText={time => setF({ ...f, time })} placeholder="HH:MM" /></View>
@@ -129,7 +131,7 @@ function ItemSheet({ item, onClose }: { item?: Item; onClose: () => void }) {
         </View>
       </FormRow>
       <FormRow icon="calendar-outline"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{s.days.map((d, i) => <Pill key={d.date} label={`${wd(d.date)} ${d.date.slice(8)}`} active={i === f.day} onPress={() => setF({ ...f, day: i })} />)}</View></FormRow>
-      {!item && <Text style={{ color: t.muted, fontSize: 13 }}>Sem busca de endereço, a parada fica posicionada no hotel no mapa.</Text>}
+      {!geo && !item && <Text style={{ color: t.muted, fontSize: 13 }}>Sem buscar o endereço, a parada fica marcada no hotel no mapa.</Text>}
     </Sheet>
   );
 }

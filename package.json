@@ -14,8 +14,10 @@
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.34",
     "expo-status-bar": "~58.0.5",
+    "leaflet": "^1.9.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-leaflet": "^5.0.0",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-maps": "1.29.11",
@@ -28,6 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },

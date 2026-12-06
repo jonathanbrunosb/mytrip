@@ -1,12 +1,13 @@
-import type { Category, Day, Expense, Item, SavedPost, SuggestionStatus } from '../types.ts';
+import type { Category, CityCode, Day, Expense, Flight, Item, Place, SavedPost, SuggestionStatus } from '../types.ts';
 
 export interface TripData {
   days: Day[]; archived: Item[]; saved: SavedPost[]; suggestionStatus: Record<string, SuggestionStatus>;
   expenses: Expense[]; budget: Record<Category, number>; fxRate: number; fxDate?: string; checked: string[];
+  flights?: Flight[]; hotels?: Record<CityCode, Place>; // opcionais: backups antigos não têm
 }
 export interface Backup { app: 'mytrip'; version: 1; exportedAt: string; data: TripData }
 
-const pick = (s: TripData): TripData => ({ days: s.days, archived: s.archived, saved: s.saved, suggestionStatus: s.suggestionStatus, expenses: s.expenses, budget: s.budget, fxRate: s.fxRate, fxDate: s.fxDate, checked: s.checked });
+const pick = (s: TripData): TripData => ({ days: s.days, archived: s.archived, saved: s.saved, suggestionStatus: s.suggestionStatus, expenses: s.expenses, budget: s.budget, fxRate: s.fxRate, fxDate: s.fxDate, checked: s.checked, flights: s.flights, hotels: s.hotels });
 
 export function exportTrip(s: TripData, now = new Date()): string {
   const b: Backup = { app: 'mytrip', version: 1, exportedAt: now.toISOString(), data: pick(s) };
@@ -47,7 +48,11 @@ export function parseBackup(text: string): { data: TripData; exportedAt: string 
     fxRate: d.fxRate as number,
     fxDate: isStr(d.fxDate) ? (d.fxDate as string) : undefined,
     checked: Array.isArray(d.checked) ? d.checked.filter(isStr) as string[] : [],
+    flights: Array.isArray(d.flights) ? (d.flights.filter(f => isObj(f) && isStr(f.id) && isStr(f.date) && isStr(f.route)) as Flight[]) : undefined,
+    hotels: isObj(d.hotels) && (['ORL', 'NYC'] as const).every(c => isObj((d.hotels as Record<string, unknown>)[c]) && isNum(((d.hotels as Record<string, Record<string, unknown>>)[c]).lat) && isNum(((d.hotels as Record<string, Record<string, unknown>>)[c]).lng)) ? (d.hotels as Record<CityCode, Place>) : undefined,
   };
+  if (!data.flights) delete data.flights;
+  if (!data.hotels) delete data.hotels;
   return { data, exportedAt: isStr(raw.exportedAt) ? (raw.exportedAt as string) : '' };
 }
 

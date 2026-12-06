@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { BUDGET, CITIES, seedDays, seedExpenses, seedSaved } from './data/seed.ts';
+import { BUDGET, CITIES, FLIGHTS, seedDays, seedExpenses, seedSaved } from './data/seed.ts';
 import type { TripData } from './lib/backup.ts';
-import type { Category, Day, Expense, Item, SavedPost, Suggestion, SuggestionStatus } from './types.ts';
+import type { CityCode, Flight, Place, Category, Day, Expense, Item, SavedPost, Suggestion, SuggestionStatus } from './types.ts';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const byTime = (a: Item, b: Item) => a.time.localeCompare(b.time);
@@ -11,7 +11,7 @@ const lightestDay = (days: Day[], city: string) => days.map((d, i) => ({ d, i })
 
 interface State {
   days: Day[]; archived: Item[]; saved: SavedPost[]; suggestionStatus: Record<string, SuggestionStatus>;
-  expenses: Expense[]; budget: Record<Category, number>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number;
+  expenses: Expense[]; budget: Record<Category, number>; flights: Flight[]; hotels: Record<CityCode, Place>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number;
   selectDay(i: number): void;
   upsertItem(day: number, item: Omit<Item, 'id'> & { id?: string }, fromDay?: number): void;
   moveItem(day: number, index: number, dir: -1 | 1): void;
@@ -29,11 +29,14 @@ interface State {
   updateExpense(id: string, patch: Partial<Omit<Expense, 'id'>>): void;
   setFx(rate: number, date?: string): void;
   toggleCheck(k: string): void;
+  upsertFlight(f: Omit<Flight, 'id'> & { id?: string }): void;
+  removeFlight(id: string): void;
+  setHotel(city: CityCode, p: Place): void;
   reset(): void;
   importData(d: TripData): void;
 }
 
-const initial = () => ({ days: seedDays(), archived: [] as Item[], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] as string[], selectedDay: 0 });
+const initial = () => ({ flights: FLIGHTS, hotels: { ORL: CITIES.ORL.hotel, NYC: CITIES.NYC.hotel } as Record<CityCode, Place>, days: seedDays(), archived: [] as Item[], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] as string[], selectedDay: 0 });
 
 export const useTrip = create<State>()(persist((set, get) => {
   const edit = (fn: (days: Day[]) => void) => { const days = structuredClone(get().days); fn(days); set({ days }); };
@@ -65,7 +68,7 @@ export const useTrip = create<State>()(persist((set, get) => {
     savedToItinerary: id => {
       const p = get().saved.find(x => x.id === id); if (!p?.city) return null;
       const d = lightestDay(get().days, p.city);
-      get().upsertItem(d, { time: '16:00', durationMin: 60, costUsd: 0, origin: 'instagram', place: p.place ?? { ...CITIES[p.city].hotel, name: p.summary }, note: `${p.author} · ${p.url}` });
+      get().upsertItem(d, { time: '16:00', durationMin: 60, costUsd: 0, origin: 'instagram', place: p.place ?? { ...get().hotels[p.city], name: p.summary }, note: `${p.author} · ${p.url}` });
       get().updateSaved(id, { usedInDay: get().days[d].date }); return get().days[d].date;
     },
     setSuggestion: (s, status) => {
@@ -78,7 +81,10 @@ export const useTrip = create<State>()(persist((set, get) => {
     removeExpense: id => set({ expenses: get().expenses.filter(e => e.id !== id) }),
     setFx: (fxRate, fxDate) => set({ fxRate, fxDate }),
     toggleCheck: k => set({ checked: get().checked.includes(k) ? get().checked.filter(x => x !== k) : [...get().checked, k] }),
+    upsertFlight: f => { const id = f.id ?? uid(); set({ flights: [...get().flights.filter(x => x.id !== id), { ...f, id }].sort((a, b) => (a.date + a.times).localeCompare(b.date + b.times)) }); },
+    removeFlight: id => set({ flights: get().flights.filter(x => x.id !== id) }),
+    setHotel: (city, p) => set({ hotels: { ...get().hotels, [city]: p } }),
     reset: () => set(initial()),
-    importData: d => set({ ...d, selectedDay: 0 }),
+    importData: d => set({ ...d, flights: d.flights ?? get().flights, hotels: d.hotels ?? get().hotels, selectedDay: 0 }),
   };
 }, { name: 'roteiro-trip-v1', storage: createJSONStorage(() => AsyncStorage) }));
