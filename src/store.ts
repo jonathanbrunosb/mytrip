@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { BUDGET, CITIES, seedDays, seedExpenses, seedSaved } from './data/seed.ts';
+import type { TripData } from './lib/backup.ts';
 import type { Category, Day, Expense, Item, SavedPost, Suggestion, SuggestionStatus } from './types.ts';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -28,6 +29,7 @@ interface State {
   setFx(rate: number, date?: string): void;
   toggleCheck(k: string): void;
   reset(): void;
+  importData(d: TripData): void;
 }
 
 const initial = () => ({ days: seedDays(), archived: [] as Item[], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] as string[], selectedDay: 0 });
@@ -75,5 +77,6 @@ export const useTrip = create<State>()(persist((set, get) => {
     setFx: (fxRate, fxDate) => set({ fxRate, fxDate }),
     toggleCheck: k => set({ checked: get().checked.includes(k) ? get().checked.filter(x => x !== k) : [...get().checked, k] }),
     reset: () => set(initial()),
+    importData: d => set({ ...d, selectedDay: 0 }),
   };
 }, { name: 'roteiro-trip-v1', storage: createJSONStorage(() => AsyncStorage) }));

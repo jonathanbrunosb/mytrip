@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import BackupCard from '../../components/BackupCard.tsx';
 import { Body, Button, Card, H2, Row, Screen } from '../../components/ui.tsx';
 import { CHECKLIST, CITIES, FLIGHTS } from '../../data/seed.ts';
 import { useTrip } from '../../store.ts';
@@ -32,6 +33,7 @@ export default function Viagem() {
           <Row style={{ marginTop: space(4) }}><Button kind="danger" label="Restaurar dados do caso-teste" onPress={s.reset} /></Row>
         </Card>
       </View>
+      <BackupCard />
     </Screen>
   );
 }

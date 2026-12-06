@@ -45,3 +45,16 @@ test('export do Instagram: lê, ignora inválidos e deduplica', () => {
   assert.ok(isInstagramUrl('https://instagram.com/p/abc'));
   assert.equal(parseSavedExport(null).length, 0);
 });
+
+test('backup: exporta e importa sem perda; rejeita arquivos inválidos', async () => {
+  const { exportTrip, parseBackup } = await import('../src/lib/backup.ts');
+  const { seedDays, seedExpenses, seedSaved, BUDGET } = await import('../src/data/seed.ts');
+  const data = { days: seedDays(), archived: [], saved: seedSaved, suggestionStatus: { s1: 'quero' as const }, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, fxDate: '12-04-2026', checked: ['x'] };
+  const back = parseBackup(exportTrip(data, new Date('2026-12-06T12:00:00Z')));
+  assert.deepEqual(back.data, JSON.parse(JSON.stringify(data))); // campos undefined não existem em JSON
+  assert.equal(back.exportedAt, '2026-12-06T12:00:00.000Z');
+  assert.throws(() => parseBackup('não é json'), /JSON/);
+  assert.throws(() => parseBackup('{"app":"outro"}'), /não é um backup/);
+  const bad = JSON.parse(exportTrip(data)); bad.data.expenses[0].fxRate = 0;
+  assert.throws(() => parseBackup(JSON.stringify(bad)), /Gastos inválidos/);
+});
