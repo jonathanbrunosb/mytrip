@@ -1,0 +1,79 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { BUDGET, CITIES, seedDays, seedExpenses, seedSaved } from './data/seed.ts';
+import type { Category, Day, Expense, Item, SavedPost, Suggestion, SuggestionStatus } from './types.ts';
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const byTime = (a: Item, b: Item) => a.time.localeCompare(b.time);
+const lightestDay = (days: Day[], city: string) => days.map((d, i) => ({ d, i })).filter(x => x.d.city === city).sort((a, b) => a.d.items.length - b.d.items.length)[0]?.i ?? 0;
+
+interface State {
+  days: Day[]; archived: Item[]; saved: SavedPost[]; suggestionStatus: Record<string, SuggestionStatus>;
+  expenses: Expense[]; budget: Record<Category, number>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number;
+  selectDay(i: number): void;
+  upsertItem(day: number, item: Omit<Item, 'id'> & { id?: string }, fromDay?: number): void;
+  moveItem(day: number, index: number, dir: -1 | 1): void;
+  moveToDay(from: number, index: number, to: number): void;
+  duplicateItem(day: number, index: number): void;
+  archiveItem(day: number, index: number): void;
+  restoreItem(id: string): void;
+  freeDay(day: number): void;
+  addSaved(posts: SavedPost[]): number;
+  updateSaved(id: string, patch: Partial<SavedPost>): void;
+  savedToItinerary(id: string): string | null;
+  setSuggestion(s: Suggestion, status: SuggestionStatus): void;
+  addExpense(e: Omit<Expense, 'id' | 'fxRate'>): void;
+  removeExpense(id: string): void;
+  setFx(rate: number, date?: string): void;
+  toggleCheck(k: string): void;
+  reset(): void;
+}
+
+const initial = () => ({ days: seedDays(), archived: [] as Item[], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] as string[], selectedDay: 0 });
+
+export const useTrip = create<State>()(persist((set, get) => {
+  const edit = (fn: (days: Day[]) => void) => { const days = structuredClone(get().days); fn(days); set({ days }); };
+  return {
+    ...initial(),
+    selectDay: i => set({ selectedDay: i }),
+    upsertItem: (day, item, fromDay) => edit(ds => {
+      const id = item.id ?? uid();
+      if (fromDay != null) ds[fromDay].items = ds[fromDay].items.filter(x => x.id !== id);
+      ds[day].items = [...ds[day].items.filter(x => x.id !== id), { ...item, id }].sort(byTime);
+    }),
+    // Trocar de posição troca também os horários: a ordem do dia é sempre a ordem do relógio.
+    moveItem: (day, i, dir) => edit(ds => {
+      const it = ds[day].items, j = i + dir; if (j < 0 || j >= it.length) return;
+      [it[i].time, it[j].time] = [it[j].time, it[i].time]; [it[i], it[j]] = [it[j], it[i]];
+    }),
+    moveToDay: (from, i, to) => edit(ds => { const [x] = ds[from].items.splice(i, 1); ds[to].items.push(x); ds[to].items.sort(byTime); }),
+    duplicateItem: (day, i) => edit(ds => { ds[day].items.splice(i + 1, 0, { ...ds[day].items[i], id: uid() }); }),
+    archiveItem: (day, i) => { const x = get().days[day].items[i]; edit(ds => { ds[day].items.splice(i, 1); }); set({ archived: [x, ...get().archived] }); },
+    restoreItem: id => { const x = get().archived.find(a => a.id === id); if (!x) return; set({ archived: get().archived.filter(a => a.id !== id) }); const d = get().selectedDay; edit(ds => { ds[d].items.push(x); ds[d].items.sort(byTime); }); },
+    freeDay: day => edit(ds => {
+      const others = ds.map((d, i) => i).filter(i => i !== day && ds[i].city === ds[day].city);
+      if (!others.length) return;
+      ds[day].items.forEach(x => { const t = others.sort((a, b) => ds[a].items.length - ds[b].items.length)[0]; ds[t].items.push(x); ds[t].items.sort(byTime); });
+      ds[day].items = [];
+    }),
+    addSaved: posts => { const have = new Set(get().saved.map(p => p.id)); const fresh = posts.filter(p => !have.has(p.id)); set({ saved: [...fresh, ...get().saved] }); return fresh.length; },
+    updateSaved: (id, patch) => set({ saved: get().saved.map(p => (p.id === id ? { ...p, ...patch } : p)) }),
+    savedToItinerary: id => {
+      const p = get().saved.find(x => x.id === id); if (!p?.city) return null;
+      const d = lightestDay(get().days, p.city);
+      get().upsertItem(d, { time: '16:00', durationMin: 60, costUsd: 0, origin: 'instagram', place: p.place ?? { ...CITIES[p.city].hotel, name: p.summary }, note: `${p.author} · ${p.url}` });
+      get().updateSaved(id, { usedInDay: get().days[d].date }); return get().days[d].date;
+    },
+    setSuggestion: (s, status) => {
+      const cur = get().suggestionStatus[s.id], next = cur === status ? undefined : status;
+      set({ suggestionStatus: { ...get().suggestionStatus, [s.id]: next as SuggestionStatus } });
+      if (next === 'quero') get().upsertItem(lightestDay(get().days, s.city), { time: s.kind === 'comer' ? '13:00' : '15:00', durationMin: 60, costUsd: s.costUsd, origin: 'sugestao', place: s.place });
+    },
+    addExpense: e => set({ expenses: [{ ...e, id: uid(), fxRate: e.currency === 'BRL' ? 1 : get().fxRate }, ...get().expenses] }),
+    removeExpense: id => set({ expenses: get().expenses.filter(e => e.id !== id) }),
+    setFx: (fxRate, fxDate) => set({ fxRate, fxDate }),
+    toggleCheck: k => set({ checked: get().checked.includes(k) ? get().checked.filter(x => x !== k) : [...get().checked, k] }),
+    reset: () => set(initial()),
+  };
+}, { name: 'roteiro-trip-v1', storage: createJSONStorage(() => AsyncStorage) }));

@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ptaxDate, settle, toBrl, fetchPtax } from '../src/lib/fx.ts';
+import { distanceKm, recommendLeg } from '../src/lib/geo.ts';
+import { isInstagramUrl, parseSavedExport } from '../src/lib/instagram.ts';
+import type { Expense } from '../src/types.ts';
+
+test('distância Times Square → Central Park entre 2,6 e 3,2 km', () => {
+  const d = distanceKm({ lat: 40.758, lng: -73.9855 }, { lat: 40.7794, lng: -73.9632 });
+  assert.ok(d > 2.6 && d < 3.2, String(d));
+});
+test('transporte: perto é a pé; Orlando é carro; NYC longe é metrô para 4', () => {
+  assert.equal(recommendLeg(0.8, 'NYC', 4).mode, 'a pé');
+  assert.equal(recommendLeg(10, 'ORL', 4).mode, 'carro');
+  assert.equal(recommendLeg(15, 'NYC', 4).mode, 'metrô');
+  assert.equal(recommendLeg(3, 'NYC', 4).mode, 'metrô');
+});
+test('gasto usa a cotação gravada, não a atual', () => {
+  assert.equal(toBrl({ amount: 100, currency: 'USD', fxRate: 5.5 }), 550);
+  assert.equal(toBrl({ amount: 100, currency: 'BRL', fxRate: 5.5 }), 100);
+});
+test('acerto do grupo fecha em zero', () => {
+  const e = (person: string, amount: number): Expense => ({ id: person, date: '', description: '', category: 'Extras', person, amount, currency: 'BRL', fxRate: 1 });
+  const b = settle([e('A', 300), e('B', 100)], ['A', 'B', 'C', 'D']);
+  assert.deepEqual(b, { A: 200, B: 0, C: -100, D: -100 });
+  assert.equal(Object.values(b).reduce((x, y) => x + y, 0), 0);
+});
+test('PTAX: formato de data e recuo no fim de semana', async () => {
+  assert.equal(ptaxDate(new Date(2026, 11, 6)), '12-06-2026');
+  let calls = 0;
+  const fake = (async () => { calls++; return { ok: true, json: async () => ({ value: calls < 3 ? [] : [{ cotacaoVenda: 5.4321 }] }) }; }) as unknown as typeof fetch;
+  const r = await fetchPtax(new Date(2026, 11, 6), fake);
+  assert.deepEqual(r, { rate: 5.4321, date: '12-04-2026' });
+});
+test('export do Instagram: lê, ignora inválidos e deduplica', () => {
+  const json = { saved_saved_media: [
+    { title: 'nycbarato', string_map_data: { 'Saved on': { href: 'https://www.instagram.com/reel/ABC123/', timestamp: 1 } } },
+    { title: 'nycbarato', string_map_data: { 'Saved on': { href: 'https://www.instagram.com/reel/ABC123/' } } },
+    { title: 'x', string_map_data: { 'Saved on': { href: 'https://evil.example/p/1' } } },
+    { title: 'vidaemorlando', string_map_data: { 'Saved on': { href: 'https://www.instagram.com/p/XYZ_9/' } } },
+  ] };
+  const r = parseSavedExport(json);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].author, '@nycbarato');
+  assert.ok(isInstagramUrl('https://instagram.com/p/abc'));
+  assert.equal(parseSavedExport(null).length, 0);
+});
