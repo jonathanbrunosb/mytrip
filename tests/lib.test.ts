@@ -83,3 +83,19 @@ test('backup leva voos e hotéis; backup antigo sem eles continua válido', asyn
   assert.equal(old.data.flights, undefined);
   assert.equal(old.data.hotels, undefined);
 });
+
+import { ALL_RULES, COUNTRIES, rulesFor } from '../src/data/requirements.ts';
+test('exigências: ids únicos, fonte https oficial e filtro por perfil/prazo', () => {
+  const ids = ALL_RULES.map(r => r.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ALL_RULES.every(r => r.source.url.startsWith('https://')));
+  assert.ok(COUNTRIES.every(c => c.rules.some(r => r.severity === 'bloqueia')));
+  const base = { menores: false, motorista: false, remedios: false };
+  const us = rulesFor(['US'], base, '2026-12-18', '2026-12-06');
+  assert.ok(us.some(r => r.id === 'us-visto') && !us.some(r => r.id === 'br-menor' || r.id === 'us-cnh'));
+  assert.equal(us[0].severity, 'bloqueia');
+  assert.ok(us.find(r => r.id === 'us-visto')!.overdue); // 120 dias antes já passou
+  const kids = rulesFor(['US'], { ...base, menores: true }, '2026-12-18', '2026-12-06');
+  assert.ok(kids.some(r => r.id === 'br-menor'));
+  assert.equal(rulesFor([], base, '2026-12-18', '2026-12-06').length, 0);
+});

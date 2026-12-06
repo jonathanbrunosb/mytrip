@@ -1,13 +1,14 @@
+import type { Profile } from '../data/requirements.ts';
 import type { Category, CityCode, Day, Expense, Flight, Item, Place, SavedPost, SuggestionStatus } from '../types.ts';
 
 export interface TripData {
   days: Day[]; archived: Item[]; saved: SavedPost[]; suggestionStatus: Record<string, SuggestionStatus>;
   expenses: Expense[]; budget: Record<Category, number>; fxRate: number; fxDate?: string; checked: string[];
-  flights?: Flight[]; hotels?: Record<CityCode, Place>; // opcionais: backups antigos não têm
+  flights?: Flight[]; hotels?: Record<CityCode, Place>; countries?: string[]; profile?: Profile; // opcionais: backups antigos não têm
 }
 export interface Backup { app: 'mytrip'; version: 1; exportedAt: string; data: TripData }
 
-const pick = (s: TripData): TripData => ({ days: s.days, archived: s.archived, saved: s.saved, suggestionStatus: s.suggestionStatus, expenses: s.expenses, budget: s.budget, fxRate: s.fxRate, fxDate: s.fxDate, checked: s.checked, flights: s.flights, hotels: s.hotels });
+const pick = (s: TripData): TripData => ({ days: s.days, archived: s.archived, saved: s.saved, suggestionStatus: s.suggestionStatus, expenses: s.expenses, budget: s.budget, fxRate: s.fxRate, fxDate: s.fxDate, checked: s.checked, flights: s.flights, hotels: s.hotels, countries: s.countries, profile: s.profile });
 
 export function exportTrip(s: TripData, now = new Date()): string {
   const b: Backup = { app: 'mytrip', version: 1, exportedAt: now.toISOString(), data: pick(s) };
@@ -50,7 +51,10 @@ export function parseBackup(text: string): { data: TripData; exportedAt: string 
     checked: Array.isArray(d.checked) ? d.checked.filter(isStr) as string[] : [],
     flights: Array.isArray(d.flights) ? (d.flights.filter(f => isObj(f) && isStr(f.id) && isStr(f.date) && isStr(f.route)) as Flight[]) : undefined,
     hotels: isObj(d.hotels) && (['ORL', 'NYC'] as const).every(c => isObj((d.hotels as Record<string, unknown>)[c]) && isNum(((d.hotels as Record<string, Record<string, unknown>>)[c]).lat) && isNum(((d.hotels as Record<string, Record<string, unknown>>)[c]).lng)) ? (d.hotels as Record<CityCode, Place>) : undefined,
+    countries: Array.isArray(d.countries) ? (d.countries.filter(isStr) as string[]) : undefined,
+    profile: isObj(d.profile) && ['menores', 'motorista', 'remedios'].every(k => typeof (d.profile as Record<string, unknown>)[k] === 'boolean') ? (d.profile as unknown as Profile) : undefined,
   };
+  for (const k of ['countries', 'profile'] as const) if (!data[k]) delete data[k];
   if (!data.flights) delete data.flights;
   if (!data.hotels) delete data.hotels;
   return { data, exportedAt: isStr(raw.exportedAt) ? (raw.exportedAt as string) : '' };

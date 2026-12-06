@@ -55,4 +55,4 @@ export const FLIGHTS: Flight[] = [
   { id: 'f2', date: '2026-12-21', route: 'MCO → LGA', times: '08:00 → 10:40' },
   { id: 'f3', date: '2026-12-26', route: 'JFK → REC', times: 'volta' },
 ];
-export const CHECKLIST = ['Passaporte válido e visto B1/B2 de todos', 'Conferir exigências de entrada vigentes (CBP) 30 dias antes', 'Seguro viagem com cobertura nos EUA', 'eSIM ou chip americano', 'Adaptador de tomada tipo A', 'CNH + PID para alugar o carro', 'Reservar ceia de 24/12 e ferry da Estátua', 'Check-in online 24 h antes de cada voo'];
+export const CHECKLIST = ['eSIM ou chip americano', 'Adaptador de tomada tipo A', 'Reservar ceia de 24/12 e ferry da Estátua', 'Check-in online 24 h antes de cada voo'];
