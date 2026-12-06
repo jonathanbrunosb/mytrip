@@ -4,7 +4,7 @@ import { Platform, Share, Text, TextInput, View } from 'react-native';
 import { backupFileName, exportTrip, parseBackup, summarize, type TripData } from '../lib/backup.ts';
 import { useTrip } from '../store.ts';
 import { space, useTheme } from '../theme.ts';
-import { Body, Button, Card, H2, Row } from './ui.tsx';
+import { ActionList, Group, PrimaryButton } from './ui.tsx';
 
 const fmtDate = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'data desconhecida');
 
@@ -46,33 +46,31 @@ export default function BackupCard() {
   };
 
   return (
-    <Card style={{ gap: space(3) }}>
-      <H2>Backup e compartilhamento</H2>
-      <Body>Os dados ficam só neste navegador. Exporte para ter uma cópia de segurança ou mandar a viagem para a família; quem receber importa no próprio aparelho.</Body>
-      <Body muted>Neste aparelho: {cur.stops} paradas · {cur.expenses} gastos · {cur.saved} salvos.</Body>
-      <Row>
-        <Button label={Platform.OS === 'web' ? 'Baixar arquivo' : 'Exportar / enviar'} onPress={exportFile} />
-        {Platform.OS === 'web' && <Button kind="ghost" label="Copiar texto" onPress={copyText} />}
-      </Row>
-      <Row>
-        <Button kind="ghost" label="Importar arquivo" onPress={pickFile} />
-        <Button kind="ghost" label={showPaste ? 'Fechar colar texto' : 'Colar texto'} onPress={() => setShowPaste(!showPaste)} />
-      </Row>
+    <Group style={{ padding: space(5), gap: space(3) }}>
+      <Text style={{ color: t.ink, lineHeight: 21 }}>Os dados ficam só neste aparelho. Exporte para ter uma cópia de segurança ou mandar a viagem para a família.</Text>
+      <Text style={{ color: t.muted, fontSize: 13 }}>Neste aparelho: {cur.stops} paradas · {cur.expenses} gastos · {cur.saved} salvos.</Text>
+      <ActionList actions={[
+        { icon: 'share-outline', label: Platform.OS === 'web' ? 'Baixar arquivo' : 'Exportar / enviar', onPress: exportFile },
+        ...(Platform.OS === 'web' ? [{ icon: 'copy-outline', label: 'Copiar texto', onPress: copyText }] : []),
+        { icon: 'folder-open-outline', label: 'Importar arquivo', onPress: pickFile },
+        { icon: 'clipboard-outline', label: showPaste ? 'Fechar colar texto' : 'Colar texto', onPress: () => setShowPaste(!showPaste) },
+      ]} />
       {showPaste && (
         <View style={{ gap: space(2) }}>
           <TextInput multiline value={paste} onChangeText={setPaste} placeholder="Cole aqui o texto do backup" placeholderTextColor={t.muted} autoCapitalize="none" autoCorrect={false}
             style={{ minHeight: 96, borderWidth: 1, borderColor: t.line, borderRadius: 10, padding: 12, fontSize: 16, color: t.ink, backgroundColor: t.bg, textAlignVertical: 'top' }} />
-          <Row><Button kind="ghost" label="Ler backup" disabled={!paste.trim()} onPress={() => load(paste)} /></Row>
+          <PrimaryButton kind="ghost" label="Ler backup" disabled={!paste.trim()} onPress={() => load(paste)} />
         </View>
       )}
       {pending && (() => { const n = summarize(pending.data); return (
-        <View style={{ gap: space(2), padding: space(3), borderRadius: 10, backgroundColor: t.soft }}>
-          <Text style={{ color: t.ink, fontWeight: '800' }}>Backup de {fmtDate(pending.exportedAt)}</Text>
-          <Body>{n.stops} paradas · {n.expenses} gastos · {n.saved} salvos. Importar substitui tudo o que está neste aparelho.</Body>
-          <Row><Button label="Substituir pelos dados do backup" onPress={apply} /><Button kind="ghost" label="Cancelar" onPress={() => setPending(null)} /></Row>
+        <View style={{ gap: space(2), padding: space(4), borderRadius: 12, backgroundColor: t.soft }}>
+          <Text style={{ color: t.ink, fontWeight: '700' }}>Backup de {fmtDate(pending.exportedAt)}</Text>
+          <Text style={{ color: t.ink }}>{n.stops} paradas · {n.expenses} gastos · {n.saved} salvos. Importar substitui tudo o que está neste aparelho.</Text>
+          <PrimaryButton label="Substituir pelos dados do backup" onPress={apply} />
+          <PrimaryButton kind="ghost" label="Cancelar" onPress={() => setPending(null)} />
         </View>
       ); })()}
       {msg && <Text style={{ color: msg.bad ? t.bad : t.ok, fontWeight: '600' }}>{msg.text}</Text>}
-    </Card>
+    </Group>
   );
 }

@@ -1,39 +1,42 @@
 import { Pressable, Text, View } from 'react-native';
 import BackupCard from '../../components/BackupCard.tsx';
-import { Body, Button, Card, H2, Row, Screen } from '../../components/ui.tsx';
+import { Body, CatIcon, Group, Header, Icon, ListRow, Note, Page, PrimaryButton, SectionHeader } from '../../components/ui.tsx';
 import { CHECKLIST, CITIES, FLIGHTS } from '../../data/seed.ts';
+import { EXPENSE_CATS } from '../../lib/categories.ts';
 import { useTrip } from '../../store.ts';
 import { space, useTheme } from '../../theme.ts';
 
 export default function Viagem() {
   const t = useTheme(), s = useTrip(), done = CHECKLIST.filter(c => s.checked.includes(c)).length;
+  const days = Math.ceil((new Date('2026-12-18T00:00').getTime() - Date.now()) / 86400000);
   return (
-    <Screen title="Voos e preparação" subtitle={`Checklist: ${done} de ${CHECKLIST.length}`}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(4) }}>
-        <Card style={{ flexGrow: 1, flexBasis: 320 }}>
-          <H2>Voos</H2>
-          {FLIGHTS.map(f => (
-            <View key={f.id} style={{ flexDirection: 'row', gap: space(4), paddingVertical: space(3), borderTopWidth: 1, borderTopColor: t.line }}>
-              <Text style={{ color: t.ink, fontWeight: '800', width: 56 }}>{f.date.slice(8)}/12</Text>
-              <View style={{ flex: 1 }}><Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>{f.route}</Text><Body muted>{f.times}{f.locator ? ` · ${f.locator}` : ' · localizador a preencher'}</Body></View>
-            </View>
-          ))}
-          <Body muted style={{ marginTop: space(2) }}>Horários ilustrativos. Fase 2: encaminhar o e-mail da reserva e a IA preenche voo, horário e localizador; busca de voos via Duffel.</Body>
-          <H2>Hospedagem</H2>
-          {Object.values(CITIES).map(c => <Body key={c.code}>{c.name}: {c.hotel.name}</Body>)}
-        </Card>
-        <Card style={{ flexGrow: 1, flexBasis: 320 }}>
-          <H2>Checklist</H2>
-          {CHECKLIST.map(c => { const on = s.checked.includes(c); return (
-            <Pressable key={c} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => s.toggleCheck(c)} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 44, borderTopWidth: 1, borderTopColor: t.line }}>
-              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? t.ok : t.line, backgroundColor: on ? t.ok : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on && <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>✓</Text>}</View>
-              <Text style={{ color: on ? t.muted : t.ink, textDecorationLine: on ? 'line-through' : 'none', flex: 1 }}>{c}</Text>
+    <Page>
+      <Header title="Viagem">
+        <View style={{ flexDirection: 'row', gap: space(8) }}>
+          <View><Text style={{ color: t.onBrandMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5 }}>{days > 0 ? 'FALTAM' : 'VIAGEM'}</Text><Text style={{ color: t.onBrand, fontSize: 34, fontWeight: '300' }}>{days > 0 ? `${days} dias` : 'em curso'}</Text></View>
+          <View><Text style={{ color: t.onBrandMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5 }}>CHECKLIST</Text><Text style={{ color: t.onBrand, fontSize: 34, fontWeight: '300' }}>{done}/{CHECKLIST.length}</Text></View>
+        </View>
+      </Header>
+      <Body pad={false}>
+        <SectionHeader title="Voos" right="horários ilustrativos" />
+        <Group>{FLIGHTS.map((f, i) => <ListRow key={f.id} last={i === FLIGHTS.length - 1} left={<CatIcon cat={EXPENSE_CATS.Voos} />} title={f.route} subtitle={`${f.times}${f.locator ? ` · ${f.locator}` : ''}`} right={<Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{f.date.slice(8)}/12</Text>} />)}</Group>
+        <SectionHeader title="Hospedagem" />
+        <Group>{Object.values(CITIES).map((c, i) => <ListRow key={c.code} last={i === 1} left={<CatIcon cat={EXPENSE_CATS.Hospedagem} />} title={c.hotel.name} subtitle={c.name} />)}</Group>
+        <SectionHeader title="Checklist" right={`${done} de ${CHECKLIST.length}`} />
+        <Group>
+          {CHECKLIST.map((c, i) => { const on = s.checked.includes(c); return (
+            <Pressable key={c} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => s.toggleCheck(c)}>
+              <ListRow last={i === CHECKLIST.length - 1} title={c} left={<Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? t.ok : t.line} />} />
             </Pressable>
           ); })}
-          <Row style={{ marginTop: space(4) }}><Button kind="danger" label="Restaurar dados do caso-teste" onPress={s.reset} /></Row>
-        </Card>
-      </View>
-      <BackupCard />
-    </Screen>
+        </Group>
+        <SectionHeader title="Backup e compartilhamento" />
+        <BackupCard />
+        <View style={{ padding: space(5), gap: space(2) }}>
+          <PrimaryButton kind="danger" label="Restaurar dados do caso-teste" onPress={s.reset} />
+          <Note>Apaga tudo neste aparelho e volta aos dados de exemplo. Exporte antes.</Note>
+        </View>
+      </Body>
+    </Page>
   );
 }

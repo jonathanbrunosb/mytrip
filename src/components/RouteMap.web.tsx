@@ -13,13 +13,13 @@ export default function RouteMap({ hotel, stops }: { hotel: Place; stops: Place[
   const X = (p: Place) => pad + (p.lng - mx) * sc + (w - pad * 2 - (Mx - mx) * sc) / 2;
   const Y = (p: Place) => h - pad - (p.lat - my) * sc - (h - pad * 2 - (My - my) * sc) / 2;
   return (
-    <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, borderRadius: 12, overflow: 'hidden', backgroundColor: t.bg }}>
+    <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
       {w > 0 && (
         <Svg width={w} height={h}>
           <Path d={pts.map((p, i) => `${i ? 'L' : 'M'}${X(p)} ${Y(p)}`).join(' ')} stroke={t.accent} strokeWidth={3} strokeDasharray="7 6" fill="none" strokeLinecap="round" />
           {pts.map((p, i) => (
             <G key={i} transform={`translate(${X(p)},${Y(p)})`}>
-              <Circle r={13} fill={i ? t.navy : t.accent} stroke="#fff" strokeWidth={2} />
+              <Circle r={13} fill={i ? t.brand : t.accent} stroke="#fff" strokeWidth={2} />
               <SvgText fill="#fff" fontSize={12} fontWeight="800" textAnchor="middle" y={4.5}>{i ? String(i) : 'H'}</SvgText>
             </G>
           ))}

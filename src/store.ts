@@ -26,6 +26,7 @@ interface State {
   setSuggestion(s: Suggestion, status: SuggestionStatus): void;
   addExpense(e: Omit<Expense, 'id' | 'fxRate'>): void;
   removeExpense(id: string): void;
+  updateExpense(id: string, patch: Partial<Omit<Expense, 'id'>>): void;
   setFx(rate: number, date?: string): void;
   toggleCheck(k: string): void;
   reset(): void;
@@ -73,6 +74,7 @@ export const useTrip = create<State>()(persist((set, get) => {
       if (next === 'quero') get().upsertItem(lightestDay(get().days, s.city), { time: s.kind === 'comer' ? '13:00' : '15:00', durationMin: 60, costUsd: s.costUsd, origin: 'sugestao', place: s.place });
     },
     addExpense: e => set({ expenses: [{ ...e, id: uid(), fxRate: e.currency === 'BRL' ? 1 : get().fxRate }, ...get().expenses] }),
+    updateExpense: (id, patch) => set({ expenses: get().expenses.map(e => (e.id === id ? { ...e, ...patch, fxRate: (patch.currency ?? e.currency) === 'BRL' ? 1 : patch.currency && patch.currency !== e.currency ? get().fxRate : e.fxRate } : e)) }),
     removeExpense: id => set({ expenses: get().expenses.filter(e => e.id !== id) }),
     setFx: (fxRate, fxDate) => set({ fxRate, fxDate }),
     toggleCheck: k => set({ checked: get().checked.includes(k) ? get().checked.filter(x => x !== k) : [...get().checked, k] }),

@@ -1,65 +1,125 @@
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { Body, Button, Card, Field, H2, Meter, Row, Screen, Segmented } from '../../components/ui.tsx';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Body, CatIcon, CategoryGrid, Fab, FormRow, Group, Header, Input, Kpi, Label, ListRow, Note, Page, Pill, PrimaryButton, Progress, RowAmount, SectionHeader, Segmented, Sheet } from '../../components/ui.tsx';
 import { TRAVELERS } from '../../data/seed.ts';
+import { EXPENSE_CATS } from '../../lib/categories.ts';
 import { brl, fetchPtax, settle, toBrl, usd } from '../../lib/fx.ts';
 import { useTrip } from '../../store.ts';
 import { space, useTheme } from '../../theme.ts';
-import type { Category, Currency } from '../../types.ts';
+import type { Category, Currency, Expense } from '../../types.ts';
 
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const TRIP_DAYS = 8;
+const DAILY_CATS: Category[] = ['Alimentação', 'Transporte', 'Compras', 'Passeios', 'Extras']; // o que se gasta no dia a dia da viagem
+const pad = (n: number) => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dayLabel = (iso: string) => {
+  if (iso === today()) return 'Hoje';
+  const s = new Date(`${iso}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const num = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type View_ = 'despesas' | 'estatisticas' | 'acerto';
 
 export default function Gastos() {
   const t = useTheme(), s = useTrip(), cats = Object.keys(s.budget) as Category[];
-  const [f, setF] = useState({ amount: '', currency: 'USD' as Currency, category: 'Alimentação' as Category, person: TRAVELERS[0], description: '' });
-  const [fxText, setFxText] = useState(String(s.fxRate)), [fxMsg, setFxMsg] = useState('');
-  useEffect(() => { fetchPtax().then(r => { if (r) { s.setFx(r.rate, r.date); setFxText(r.rate.toFixed(4)); setFxMsg(`PTAX venda de ${r.date.replace(/(\d+)-(\d+)-(\d+)/, '$2/$1/$3')} (Banco Central)`); } else setFxMsg('Sem conexão com o Banco Central: usando a última cotação salva.'); }); }, []);
+  const [tab, setTab] = useState<View_>('despesas');
+  const [form, setForm] = useState<Expense | 'new' | null>(null);
+  const [fxNote, setFxNote] = useState('');
+  useEffect(() => { fetchPtax().then(r => { if (r) { s.setFx(r.rate, r.date); setFxNote(`PTAX ${r.date.slice(3, 5)}/${r.date.slice(0, 2)}`); } else setFxNote('cotação salva'); }); }, []);
 
-  const total = s.expenses.reduce((a, e) => a + toBrl(e), 0), budget = cats.reduce((a, c) => a + s.budget[c], 0), bal = settle(s.expenses, TRAVELERS);
-  const amount = Number(f.amount.replace(',', '.'));
-  const add = () => { if (!(amount > 0)) return; s.addExpense({ date: today(), description: f.description.trim() || f.category, category: f.category, person: f.person, amount, currency: f.currency }); setF({ ...f, amount: '', description: '' }); };
-  const Kpi = ({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) => (
-    <Card style={{ flexGrow: 1, flexBasis: 220 }}><Body muted>{label}</Body><Text style={{ color: color ?? t.ink, fontSize: 22, fontWeight: '800', marginTop: 2, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>{sub ? <Body muted>{sub}</Body> : null}</Card>
-  );
+  const total = s.expenses.reduce((a, e) => a + toBrl(e), 0), budget = cats.reduce((a, c) => a + s.budget[c], 0);
+  const daily = s.expenses.filter(e => DAILY_CATS.includes(e.category)), dailyDays = new Set(daily.map(e => e.date)).size || 1;
+  const dailyAvg = daily.reduce((a, e) => a + toBrl(e), 0) / dailyDays, dailyBudget = DAILY_CATS.reduce((a, c) => a + s.budget[c], 0) / TRIP_DAYS;
+  const groups = useMemo(() => {
+    const m = new Map<string, Expense[]>();
+    [...s.expenses].sort((a, b) => b.date.localeCompare(a.date)).forEach(e => m.set(e.date, [...(m.get(e.date) ?? []), e]));
+    return [...m.entries()];
+  }, [s.expenses]);
 
   return (
-    <Screen title="Gastos" subtitle={`Moeda base: real · US$ 1 = R$ ${s.fxRate.toFixed(4)}`}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3) }}>
-        <Kpi label="Gasto total" value={brl(total)} sub={usd(total / s.fxRate)} />
-        <Kpi label="Orçamento" value={brl(budget)} sub={`${Math.round((total / budget) * 100)}% usado`} />
-        <Kpi label="Saldo" value={brl(budget - total)} color={budget - total < 0 ? t.bad : t.ok} />
-        <Kpi label="Por pessoa" value={brl(total / TRAVELERS.length)} sub={`${TRAVELERS.length} viajantes`} />
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(4) }}>
-        <Card style={{ flexGrow: 1.2, flexBasis: 360, gap: space(3) }}>
-          <H2>Lançar gasto</H2>
-          <Row style={{ alignItems: 'flex-end' }}><Field label="Valor" keyboardType="decimal-pad" value={f.amount} onChangeText={amount => setF({ ...f, amount })} placeholder="0,00" /><Segmented<Currency> value={f.currency} onChange={currency => setF({ ...f, currency })} options={[{ value: 'USD', label: 'US$' }, { value: 'BRL', label: 'R$' }]} /></Row>
-          {amount > 0 && f.currency === 'USD' && <Body muted>= {brl(amount * s.fxRate)} na cotação de hoje</Body>}
-          <Segmented<Category> value={f.category} onChange={category => setF({ ...f, category })} options={cats.map(c => ({ value: c, label: c }))} />
-          <Segmented<string> value={f.person} onChange={person => setF({ ...f, person })} options={TRAVELERS.map(p => ({ value: p, label: p }))} />
-          <Field label="Descrição" value={f.description} onChangeText={description => setF({ ...f, description })} />
-          <Row><Button label="Lançar" disabled={!(amount > 0)} onPress={add} /></Row>
-          <Row style={{ alignItems: 'flex-end' }}><Field label="Cotação USD → BRL" keyboardType="decimal-pad" value={fxText} onChangeText={setFxText} /><Button kind="ghost" label="Usar esta cotação" onPress={() => { const v = Number(fxText.replace(',', '.')); if (v > 0) { s.setFx(v); setFxMsg('Cotação manual (ex.: a do cartão ou da casa de câmbio).'); } }} /></Row>
-          {fxMsg ? <Body muted>{fxMsg}. Cada gasto guarda a cotação do dia em que foi lançado.</Body> : null}
-          <View style={{ marginTop: space(2) }}>
-            {s.expenses.map(e => (
-              <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(2.5), borderTopWidth: 1, borderTopColor: t.line }}>
-                <View style={{ flex: 1 }}><Text style={{ color: t.ink, fontWeight: '700' }}>{e.description}</Text><Body muted>{e.date.split('-').reverse().join('/')} · {e.category} · {e.person}</Body></View>
-                <View style={{ alignItems: 'flex-end' }}><Text style={{ color: t.ink, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{brl(toBrl(e))}</Text>{e.currency === 'USD' && <Body muted>{usd(e.amount)} × {e.fxRate.toFixed(2)}</Body>}</View>
-                <Button small kind="ghost" label="✕" accessibilityLabel={`Excluir ${e.description}`} onPress={() => s.removeExpense(e.id)} />
-              </View>
-            ))}
+    <Page>
+      <Header title="Gastos" below={<Segmented<View_> onBrand value={tab} onChange={setTab} options={[{ value: 'despesas', label: 'Despesas' }, { value: 'estatisticas', label: 'Estatísticas' }, { value: 'acerto', label: 'Acerto' }]} />}>
+        <View style={{ flexDirection: 'row', gap: space(6) }}>
+          <Kpi label="Total" value={total} max={budget} footLeft={`Sobra: ${brl(budget - total)}`} />
+          <Kpi label="Média diária" value={dailyAvg} max={dailyBudget} footLeft="Sobra:" footRight={brl(dailyBudget - dailyAvg)} />
+        </View>
+      </Header>
+
+      <Body pad={false}>
+        {tab === 'despesas' && (groups.length ? groups.map(([date, list]) => (
+          <View key={date}>
+            <SectionHeader title={dayLabel(date)} right={num(list.reduce((a, e) => a + toBrl(e), 0))} />
+            <Group>
+              {list.map((e, i) => (
+                <ListRow key={e.id} last={i === list.length - 1} onPress={() => setForm(e)} left={<CatIcon cat={EXPENSE_CATS[e.category]} />} title={e.description}
+                  subtitle={`${e.category} · ${e.person}${e.currency === 'USD' ? ` · ${usd(e.amount)}` : ''}`} right={<RowAmount value={toBrl(e)} />} />
+              ))}
+            </Group>
           </View>
-        </Card>
-        <Card style={{ flexGrow: 1, flexBasis: 300, gap: space(3) }}>
-          <H2>Previsto x realizado</H2>
-          {cats.map(c => { const r = s.expenses.filter(e => e.category === c).reduce((a, e) => a + toBrl(e), 0); return (
-            <View key={c} style={{ gap: 6 }}><Row style={{ justifyContent: 'space-between' }}><Text style={{ color: r > s.budget[c] ? t.bad : t.ink, fontWeight: '700' }}>{c}{r > s.budget[c] ? ' · acima do limite' : ''}</Text><Body muted>{brl(r)} de {brl(s.budget[c])}</Body></Row><Meter value={r} max={s.budget[c]} /></View>
-          ); })}
-          <H2>Acerto entre o grupo</H2>
-          {TRAVELERS.map(p => <Row key={p} style={{ justifyContent: 'space-between' }}><Body>{p}</Body><Text style={{ color: bal[p] >= 0 ? t.ok : t.bad, fontWeight: '700' }}>{bal[p] >= 0 ? `recebe ${brl(bal[p])}` : `paga ${brl(-bal[p])}`}</Text></Row>)}
-        </Card>
-      </View>
-    </Screen>
+        )) : <Note>Nenhum gasto ainda. Toque em + para lançar.</Note>)}
+
+        {tab === 'estatisticas' && (
+          <>
+            <SectionHeader title="Por categoria · previsto x realizado" />
+            <Group>
+              {cats.map((c, i) => { const r = s.expenses.filter(e => e.category === c).reduce((a, e) => a + toBrl(e), 0), over = r > s.budget[c]; return (
+                <ListRow key={c} last={i === cats.length - 1} left={<CatIcon cat={EXPENSE_CATS[c]} />} title={c}
+                  subtitle={<View style={{ gap: 6, marginTop: 4 }}><Progress value={r} max={s.budget[c]} color={over ? t.bad : EXPENSE_CATS[c].color} track={t.line} /><Text style={{ color: over ? t.bad : t.muted, fontSize: 12 }}>{over ? 'Acima do limite · ' : ''}{Math.round((r / s.budget[c]) * 100)}% de {brl(s.budget[c])}</Text></View>}
+                  right={<RowAmount value={r} />} />
+              ); })}
+            </Group>
+            <Note>Valores em reais pela cotação gravada em cada lançamento.</Note>
+          </>
+        )}
+
+        {tab === 'acerto' && (() => { const bal = settle(s.expenses, TRAVELERS); return (
+          <>
+            <SectionHeader title={`Divisão igual entre ${TRAVELERS.length} · ${brl(total / TRAVELERS.length)} por pessoa`} />
+            <Group>
+              {TRAVELERS.map((p, i) => (
+                <ListRow key={p} last={i === TRAVELERS.length - 1} left={<CatIcon cat={{ icon: 'person', set: 'ion', color: bal[p] >= 0 ? t.ok : t.bad, label: p }} />} title={p}
+                  subtitle={`Pagou ${brl(s.expenses.filter(e => e.person === p).reduce((a, e) => a + toBrl(e), 0))}`}
+                  right={<View style={{ alignItems: 'flex-end' }}><Text style={{ color: t.muted, fontSize: 11 }}>{bal[p] >= 0 ? 'recebe' : 'paga'}</Text><RowAmount value={bal[p]} color={bal[p] >= 0 ? t.ok : t.bad} /></View>} />
+              ))}
+            </Group>
+          </>
+        ); })()}
+        <Note>US$ 1 = R$ {s.fxRate.toFixed(4)}{fxNote ? ` · ${fxNote}` : ''}</Note>
+      </Body>
+      <Fab label="Lançar gasto" onPress={() => setForm('new')} />
+      {form && <ExpenseSheet expense={form === 'new' ? undefined : form} onClose={() => setForm(null)} />}
+    </Page>
+  );
+}
+
+function ExpenseSheet({ expense, onClose }: { expense?: Expense; onClose: () => void }) {
+  const t = useTheme(), s = useTrip(), cats = Object.keys(s.budget) as Category[];
+  const [f, setF] = useState({ description: expense?.description ?? '', amount: expense ? String(expense.amount).replace('.', ',') : '', currency: (expense?.currency ?? 'USD') as Currency, category: (expense?.category ?? 'Alimentação') as Category, person: expense?.person ?? TRAVELERS[0], date: expense?.date ?? today() });
+  const amount = Number(f.amount.replace(/\./g, '').replace(',', '.'));
+  const ok = amount > 0;
+  const save = () => {
+    if (!ok) return;
+    const data = { description: f.description.trim() || f.category, amount, currency: f.currency, category: f.category, person: f.person, date: f.date };
+    if (expense) s.updateExpense(expense.id, data); else s.addExpense(data);
+    onClose();
+  };
+  const dates = [...new Set([today(), ...s.days.map(d => d.date)])];
+  return (
+    <Sheet visible title={expense ? 'Editar gasto' : 'Novo gasto'} onClose={onClose} action={{ label: 'Guardar', onPress: save, disabled: !ok }}>
+      <FormRow icon="pencil"><Input value={f.description} onChangeText={description => setF({ ...f, description })} placeholder="Descrição (ex.: Almoço)" /></FormRow>
+      <FormRow icon="cash-outline">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+          <View style={{ flex: 1 }}><Input big keyboardType="decimal-pad" value={f.amount} onChangeText={amount => setF({ ...f, amount })} placeholder="0,00" autoFocus={!expense} /></View>
+          <View style={{ width: 140 }}><Segmented<Currency> value={f.currency} onChange={currency => setF({ ...f, currency })} options={[{ value: 'USD', label: 'US$' }, { value: 'BRL', label: 'R$' }]} /></View>
+        </View>
+        {ok && f.currency === 'USD' && <Text style={{ color: t.muted, marginTop: 4 }}>≈ {brl(amount * (expense?.currency === 'USD' ? expense.fxRate : s.fxRate))}</Text>}
+      </FormRow>
+      <FormRow icon="calendar-outline"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{dates.map(d => <Pill key={d} label={d === today() ? 'Hoje' : `${d.slice(8)}/${d.slice(5, 7)}`} active={f.date === d} onPress={() => setF({ ...f, date: d })} />)}</View></FormRow>
+      <FormRow icon="person-outline"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{TRAVELERS.map(p => <Pill key={p} label={p} active={f.person === p} onPress={() => setF({ ...f, person: p })} />)}</View></FormRow>
+      <Label>Categoria</Label>
+      <CategoryGrid items={cats.map(c => ({ key: c, cat: EXPENSE_CATS[c] }))} value={f.category} onChange={category => setF({ ...f, category })} />
+      {expense && <PrimaryButton kind="danger" label="Excluir gasto" onPress={() => { s.removeExpense(expense.id); onClose(); }} />}
+      <Pressable onPress={onClose} />
+    </Sheet>
   );
 }
