@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import BackupCard from '../../components/BackupCard.tsx';
 import Requirements, { useRules } from '../../components/Requirements.tsx';
+import TripOverview from '../../components/TripOverview.tsx';
 import PlaceSearch from '../../components/PlaceSearch.tsx';
 import { Body, CatIcon, FormRow, Group, Header, Icon, Input, Label, ListRow, Note, Page, PrimaryButton, SectionHeader, Sheet } from '../../components/ui.tsx';
 import { CHECKLIST, CITIES } from '../../data/seed.ts';
@@ -16,16 +17,11 @@ const fromBr = (v: string) => { const m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\
 export default function Viagem() {
   const t = useTheme(), s = useTrip(), done = CHECKLIST.filter(c => s.checked.includes(c)).length, { critical } = useRules();
   const [flight, setFlight] = useState<Flight | 'new' | null>(null), [hotel, setHotel] = useState<CityCode | null>(null);
-  const days = Math.ceil((new Date('2026-12-18T00:00').getTime() - Date.now()) / 86400000);
   return (
     <Page>
-      <Header title="Viagem">
-        <View style={{ flexDirection: 'row', gap: space(8) }}>
-          <View><Text style={{ color: t.onBrandMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5 }}>{days > 0 ? 'FALTAM' : 'VIAGEM'}</Text><Text style={{ color: t.onBrand, fontSize: 34, fontWeight: '300' }}>{days > 0 ? `${days} dias` : 'em curso'}</Text></View>
-          <View><Text style={{ color: t.onBrandMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5 }}>DOCUMENTOS PENDENTES</Text><Text style={{ color: t.onBrand, fontSize: 34, fontWeight: '300' }}>{critical.length}</Text></View>
-        </View>
-      </Header>
       <Body pad={false}>
+        <TripOverview />
+        {critical.length ? <Note>{critical.length} {critical.length === 1 ? 'documento obrigatório pendente' : 'documentos obrigatórios pendentes'}: veja "Destinos da viagem" abaixo.</Note> : null}
         <SectionHeader title="Voos" right="toque para editar" />
         <Group>
           {s.flights.map(f => (

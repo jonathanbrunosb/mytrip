@@ -12,7 +12,8 @@ const lightestDay = (days: Day[], city: string) => days.map((d, i) => ({ d, i })
 
 interface State {
   days: Day[]; archived: Item[]; saved: SavedPost[]; suggestionStatus: Record<string, SuggestionStatus>;
-  expenses: Expense[]; budget: Record<Category, number>; flights: Flight[]; hotels: Record<CityCode, Place>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number; countries: string[]; profile: Profile;
+  expenses: Expense[]; budget: Record<Category, number>; flights: Flight[]; hotels: Record<CityCode, Place>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number; countries: string[]; profile: Profile; covers: Partial<Record<CityCode, string>>;
+  setCover(city: CityCode, uri?: string): void;
   toggleCountry(code: string): void; setProfile(p: Partial<Profile>): void;
   selectDay(i: number): void;
   upsertItem(day: number, item: Omit<Item, 'id'> & { id?: string }, fromDay?: number): void;
@@ -38,7 +39,7 @@ interface State {
   importData(d: TripData): void;
 }
 
-const initial = () => ({ flights: FLIGHTS, hotels: { ORL: CITIES.ORL.hotel, NYC: CITIES.NYC.hotel } as Record<CityCode, Place>, days: seedDays(), archived: [] as Item[], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] as string[], selectedDay: 0, countries: ['US'], profile: { menores: false, motorista: true, remedios: false } as Profile });
+const initial = () => ({ flights: FLIGHTS, hotels: { ORL: CITIES.ORL.hotel, NYC: CITIES.NYC.hotel } as Record<CityCode, Place>, days: seedDays(), archived: [] as Item[], saved: seedSaved, suggestionStatus: {}, expenses: seedExpenses, budget: { ...BUDGET }, fxRate: 5.42, checked: [] as string[], selectedDay: 0, covers: {} as Partial<Record<CityCode, string>>, countries: ['US'], profile: { menores: false, motorista: true, remedios: false } as Profile });
 
 export const useTrip = create<State>()(persist((set, get) => {
   const edit = (fn: (days: Day[]) => void) => { const days = structuredClone(get().days); fn(days); set({ days }); };
@@ -88,7 +89,8 @@ export const useTrip = create<State>()(persist((set, get) => {
     setHotel: (city, p) => set({ hotels: { ...get().hotels, [city]: p } }),
     toggleCountry: c => set({ countries: get().countries.includes(c) ? get().countries.filter(x => x !== c) : [...get().countries, c] }),
     setProfile: p => set({ profile: { ...get().profile, ...p } }),
+    setCover: (city, uri) => { const c = { ...get().covers }; if (uri) c[city] = uri; else delete c[city]; set({ covers: c }); },
     reset: () => set(initial()),
-    importData: d => set({ ...d, flights: d.flights ?? get().flights, hotels: d.hotels ?? get().hotels, countries: d.countries ?? get().countries, profile: d.profile ?? get().profile, selectedDay: 0 }),
+    importData: d => set({ ...d, flights: d.flights ?? get().flights, hotels: d.hotels ?? get().hotels, countries: d.countries ?? get().countries, profile: d.profile ?? get().profile, covers: d.covers ?? get().covers, selectedDay: 0 }),
   };
 }, { name: 'roteiro-trip-v1', storage: createJSONStorage(() => AsyncStorage) }));
