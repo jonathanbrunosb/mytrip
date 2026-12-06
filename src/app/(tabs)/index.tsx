@@ -12,7 +12,8 @@ import type { Item, Place } from '../../types.ts';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const longDate = (d: string) => cap(new Date(`${d}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }));
-const wd = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+const WD = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+const wd = (d: string) => WD[new Date(`${d}T12:00`).getDay()];
 const dec = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const LEG_ICON: Record<Leg['mode'], string> = { 'mesmo local': 'pin-outline', 'a pé': 'walk', carro: 'car-outline', 'metrô': 'subway-outline', Uber: 'car-sport-outline' };
 const ORIGIN: Partial<Record<Item['origin'], { label: string; color?: string }>> = { instagram: { label: 'Instagram' }, voo: { label: 'Voo' }, sugestao: { label: 'Sugestão' } };
