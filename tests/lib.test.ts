@@ -112,3 +112,17 @@ test('sync: diff só envia o que mudou e gastos um a um', () => {
   assert.ok(diffShared(next, next).empty);
   const c = newTripCode(); assert.ok(isTripCode(c), c); assert.ok(!isTripCode('ABC'));
 });
+
+import { readFileSync } from 'node:fs';
+import { locaisToSaved, parseLocais } from '../src/lib/locais.ts';
+test('locais do Instagram: 66 itens, cidade e tipo mapeados', async () => {
+  const f = parseLocais(JSON.stringify((await import('../src/data/locais-instagram-dez-2026.ts')).default));
+  const s = locaisToSaved(f);
+  assert.equal(s.length, 66);
+  assert.ok(s.every(p => p.city === 'ORL' || p.city === 'NYC'));
+  assert.equal(new Set(s.map(p => p.id)).size, 66);
+  const tram = s.find(p => p.id === 'loc-66')!;
+  assert.equal(tram.kind, 'passeio'); assert.equal(tram.priceUsd, '3');
+  assert.equal(s.find(p => p.id === 'loc-9')!.author, '@lesliediazeats · @thenaughtyfork');
+  assert.throws(() => parseLocais('{"x":1}'));
+});

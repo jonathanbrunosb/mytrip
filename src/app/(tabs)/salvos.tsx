@@ -4,6 +4,7 @@ import { Linking, Text, View } from 'react-native';
 import { ActionList, Body, CatIcon, CategoryGrid, Empty, Group, Header, HeaderButton, Input, Label, ListRow, Note, Page, Pill, PrimaryButton, SectionHeader, Segmented, Sheet } from '../../components/ui.tsx';
 import { CITIES } from '../../data/seed.ts';
 import { SAVED_KIND } from '../../lib/categories.ts';
+import { locaisToSaved, parseLocais } from '../../lib/locais.ts';
 import { isInstagramUrl, parseSavedExport, postId } from '../../lib/instagram.ts';
 import { classifySaved, supabase } from '../../lib/supabase.ts';
 import { useTrip } from '../../store.ts';
@@ -24,7 +25,10 @@ export default function Salvos() {
   const importFile = async () => {
     const r = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
     if (r.canceled) return;
-    try { const n = s.addSaved(parseSavedExport(JSON.parse(await (await fetch(r.assets[0].uri)).text()))); setMsg({ text: n ? `${n} salvos novos importados.` : 'Nenhum salvo novo no arquivo.' }); }
+    try {
+      const text = await (await fetch(r.assets[0].uri)).text();
+      // Aceita o saved_posts.json oficial do Instagram ou a lista de locais já extraída ({ locais: [...] }).
+      const n = /"locais"\s*:/.test(text) ? s.addSaved(locaisToSaved(parseLocais(text))) : s.addSaved(parseSavedExport(JSON.parse(text))); setMsg({ text: n ? `${n} salvos novos importados.` : 'Nenhum salvo novo no arquivo.' }); }
     catch { setMsg({ text: 'Arquivo não reconhecido. Use o saved_posts.json do export em JSON.', bad: true }); }
   };
   const addLink = () => {
@@ -59,12 +63,13 @@ export default function Salvos() {
             ))}
           </Group>
         </> : <Empty icon="bookmark-outline" title="Nada aqui" text="Importe seus salvos pelo botão no topo." />}
-        <Note>Os cinco primeiros salvos são exemplos do caso-teste.</Note>
+        <Note>Locais extraídos dos posts do Instagram enviados em dez/2026. Preços e horários são os dos posts: confirme antes de ir.</Note>
       </Body>
 
       <Sheet visible={importing} title="Importar salvos" onClose={() => setImporting(false)}>
         <Text style={{ color: t.ink, lineHeight: 21 }}>O Instagram não libera os salvos por API. Peça o arquivo em: Configurações → Central de Contas → Suas informações → Baixar → formato JSON → “Salvos”. Pode levar algumas horas para ficar pronto.</Text>
-        <PrimaryButton label="Escolher saved_posts.json" onPress={importFile} />
+        <PrimaryButton label="Escolher arquivo JSON" onPress={importFile} />
+        <Text style={{ color: t.muted, fontSize: 13 }}>Aceita o saved_posts.json do Instagram ou uma lista de locais ({'{'} "locais": [...] {'}'}).</Text>
         <Label>Ou cole o link de um post/Reel</Label>
         <Input value={link} onChangeText={setLink} autoCapitalize="none" placeholder="https://www.instagram.com/reel/…" />
         <PrimaryButton kind="ghost" label="Adicionar link" onPress={addLink} disabled={!link.trim()} />
@@ -75,6 +80,9 @@ export default function Salvos() {
       <Sheet visible={!!post} title="Post salvo" onClose={() => setOpen(null)}>
         {post && <>
           <View style={{ flexDirection: 'row', gap: space(3), alignItems: 'center' }}><CatIcon cat={SAVED_KIND[post.kind]} /><View style={{ flex: 1 }}><Text style={{ color: t.ink, fontSize: 17, fontWeight: '600' }}>{post.summary}</Text><Text style={{ color: t.muted }}>{post.author}</Text></View></View>
+          {post.tip ? <Text style={{ color: t.ink, fontSize: 15, lineHeight: 22 }}>{post.tip}</Text> : null}
+          {post.address || post.priceUsd ? <Text style={{ color: t.muted }}>{[post.address, post.priceUsd && `US$ ${post.priceUsd}`].filter(Boolean).join(' · ')}</Text> : null}
+          {post.note ? <Text style={{ color: t.warn, fontSize: 13 }}>{post.note}</Text> : null}
           <Label>Destino</Label>
           <Segmented<string> value={post.city ?? ''} onChange={v => s.updateSaved(post.id, { city: v as CityCode })} options={[{ value: 'ORL', label: 'Orlando' }, { value: 'NYC', label: 'Nova York' }]} />
           <Label>Tipo</Label>

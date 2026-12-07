@@ -71,7 +71,7 @@ export const useTrip = create<State>()(persist((set, get) => {
     savedToItinerary: id => {
       const p = get().saved.find(x => x.id === id); if (!p?.city) return null;
       const d = lightestDay(get().days, p.city);
-      get().upsertItem(d, { time: '16:00', durationMin: 60, costUsd: 0, origin: 'instagram', place: p.place ?? { ...get().hotels[p.city], name: p.summary }, note: `${p.author} · ${p.url}` });
+      get().upsertItem(d, { time: '16:00', durationMin: 60, costUsd: 0, origin: 'instagram', place: p.place ?? { ...get().hotels[p.city], name: p.summary }, note: [p.tip, p.address, p.priceUsd && `US$ ${p.priceUsd}`, `${p.author} · ${p.url}`].filter(Boolean).join(' · ') });
       get().updateSaved(id, { usedInDay: get().days[d].date }); return get().days[d].date;
     },
     setSuggestion: (s, status) => {
@@ -93,4 +93,16 @@ export const useTrip = create<State>()(persist((set, get) => {
     reset: () => set(initial()),
     importData: d => set({ ...d, flights: d.flights ?? get().flights, hotels: d.hotels ?? get().hotels, countries: d.countries ?? get().countries, profile: d.profile ?? get().profile, covers: d.covers ?? get().covers, selectedDay: 0 }),
   };
-}, { name: 'roteiro-trip-v1', storage: createJSONStorage(() => AsyncStorage) }));
+}, {
+  name: 'roteiro-trip-v1', storage: createJSONStorage(() => AsyncStorage), version: 2,
+  // v2: entram os 66 locais dos posts do Instagram (dez/2026) e a hospedagem de Kissimmee; saem os exemplos.
+  migrate: (old: any, v) => {
+    if (v < 2 && old) {
+      const mine = (old.saved ?? []).filter((p: SavedPost) => !/^ex\d$/.test(p.id));
+      const have = new Set(mine.map((p: SavedPost) => p.id));
+      old.saved = [...seedSaved.filter(p => !have.has(p.id)), ...mine];
+      if (old.hotels?.ORL?.name === 'Hotel · Lake Buena Vista') old.hotels.ORL = { ...old.hotels.ORL, name: CITIES.ORL.hotel.name, address: CITIES.ORL.hotel.address };
+    }
+    return old;
+  },
+}));

@@ -1,3 +1,5 @@
+import LOCAIS from './locais-instagram-dez-2026.ts';
+import { locaisToSaved } from '../lib/locais.ts';
 import type { City, Day, Expense, Flight, Item, Place, SavedPost, Suggestion } from '../types.ts';
 
 // Dados do caso-teste. Endereços e coordenadas reais; avaliações, posts e horários de voo são ilustrativos.
@@ -6,7 +8,7 @@ let n = 0;
 const I = (time: string, place: Place, durationMin: number, costUsd = 0, origin: Item['origin'] = 'gerado'): Item => ({ id: `seed-${++n}`, time, place, durationMin, costUsd, origin });
 
 export const CITIES: Record<'ORL' | 'NYC', City> = {
-  ORL: { code: 'ORL', name: 'Orlando', mode: 'carro', hotel: P('Hotel · Lake Buena Vista', 28.3772, -81.5107) },
+  ORL: { code: 'ORL', name: 'Orlando', mode: 'carro', hotel: P('Acomodação em Kissimmee (Airbnb)', 28.3772, -81.5107, '3117 Sun Lake Court, Kissimmee') },
   NYC: { code: 'NYC', name: 'Nova York', mode: 'transporte', hotel: P('Hotel · Midtown', 40.7549, -73.984) },
 };
 export const TRAVELERS = ['Jonathan', 'Pessoa 2', 'Pessoa 3', 'Pessoa 4'];
@@ -22,13 +24,7 @@ export const seedDays = (): Day[] => [
   { date: '2026-12-25', city: 'NYC', items: [I('10:30', P('Manhã livre / descanso', 40.7549, -73.984), 120), I('17:00', P('Dyker Heights · luzes de Natal', 40.6215, -74.0153, 'Brooklyn'), 120, 0, 'instagram')] },
 ];
 
-export const seedSaved: SavedPost[] = [
-  { id: 'ex1', author: '@exemplo.orlando', summary: 'Vineland x International: qual outlet vale mais', url: 'https://www.instagram.com/', city: 'ORL', kind: 'compras' },
-  { id: 'ex2', author: '@exemplo.nyc', summary: '5 chocolates quentes de NY no inverno', url: 'https://www.instagram.com/', city: 'NYC', kind: 'restaurante' },
-  { id: 'ex3', author: '@exemplo.familia', summary: 'Dyker Heights: as luzes de Natal mais bonitas', url: 'https://www.instagram.com/', city: 'NYC', kind: 'passeio' },
-  { id: 'ex4', author: '@exemplo.orlando', summary: 'Ross e Marshalls: marca boa por US$ 10', url: 'https://www.instagram.com/', city: 'ORL', kind: 'compras', place: P('Ross Dress for Less · I-Drive', 28.4489, -81.4706) },
-  { id: 'ex5', author: '@exemplo.nyc', summary: 'Levain Bakery: o cookie que vale a fila', url: 'https://www.instagram.com/', city: 'NYC', kind: 'restaurante', place: P('Levain Bakery', 40.7799, -73.9803, '167 W 74th St') },
-];
+export const seedSaved: SavedPost[] = locaisToSaved(LOCAIS);
 
 const S = (id: string, city: 'ORL' | 'NYC', kind: Suggestion['kind'], name: string, rating: number, price: 1 | 2 | 3, costUsd: number, why: string, place: Place): Suggestion => ({ id, city, kind, name, rating, price, costUsd, why, place });
 export const SUGGESTIONS: Suggestion[] = [
