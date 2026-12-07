@@ -99,3 +99,16 @@ test('exigências: ids únicos, fonte https oficial e filtro por perfil/prazo', 
   assert.ok(kids.some(r => r.id === 'br-menor'));
   assert.equal(rulesFor([], base, '2026-12-18', '2026-12-06').length, 0);
 });
+
+import { diffShared, isTripCode, newTripCode } from '../src/lib/syncModel.ts';
+test('sync: diff só envia o que mudou e gastos um a um', () => {
+  const e1 = { id: 'a', date: '2026-12-18', description: 'x', category: 'Extras', person: 'J', amount: 1, currency: 'USD', fxRate: 5 };
+  const prev = { days: [1], checked: [], expenses: [e1], selectedDay: 0, covers: {} };
+  const next = { days: [1], checked: ['k'], expenses: [{ ...e1, amount: 2 }, { ...e1, id: 'b' }], selectedDay: 3, covers: { ORL: 'data:' } };
+  const d = diffShared(prev, next);
+  assert.deepEqual(Object.keys(d.patch), ['checked']); // selectedDay e capas não sobem
+  assert.deepEqual(d.upsert.map(e => e.id), ['a', 'b']);
+  assert.deepEqual(diffShared(next, { ...next, expenses: [] }).remove, ['a', 'b']);
+  assert.ok(diffShared(next, next).empty);
+  const c = newTripCode(); assert.ok(isTripCode(c), c); assert.ok(!isTripCode('ABC'));
+});

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import BackupCard from '../../components/BackupCard.tsx';
 import Requirements, { useRules } from '../../components/Requirements.tsx';
+import SyncCard from '../../components/SyncCard.tsx';
 import TripOverview from '../../components/TripOverview.tsx';
 import PlaceSearch from '../../components/PlaceSearch.tsx';
 import { Body, CatIcon, FormRow, Group, Header, Icon, Input, Label, ListRow, Note, Page, PrimaryButton, SectionHeader, Sheet } from '../../components/ui.tsx';
@@ -43,11 +44,13 @@ export default function Viagem() {
             </Pressable>
           ); })}
         </Group>
-        <SectionHeader title="Backup e compartilhamento" />
+        <SectionHeader title="Editar em conjunto" />
+        <SyncCard />
+        <SectionHeader title="Backup" />
         <BackupCard />
         <View style={{ padding: space(5), gap: space(2) }}>
-          <PrimaryButton kind="danger" label="Restaurar dados do caso-teste" onPress={s.reset} />
-          <Note>Apaga tudo neste aparelho e volta aos dados de exemplo. Exporte antes.</Note>
+          {s.shareCode ? <Note>Para restaurar os dados de exemplo, saia antes da viagem compartilhada (senão apagaria a viagem de todos).</Note> : <><PrimaryButton kind="danger" label="Restaurar dados do caso-teste" onPress={s.reset} />
+          <Note>Apaga tudo neste aparelho e volta aos dados de exemplo. Exporte antes.</Note></>}
         </View>
       </Body>
       {flight && <FlightSheet flight={flight === 'new' ? undefined : flight} onClose={() => setFlight(null)} />}

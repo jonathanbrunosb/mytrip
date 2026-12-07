@@ -12,7 +12,7 @@ const lightestDay = (days: Day[], city: string) => days.map((d, i) => ({ d, i })
 
 interface State {
   days: Day[]; archived: Item[]; saved: SavedPost[]; suggestionStatus: Record<string, SuggestionStatus>;
-  expenses: Expense[]; budget: Record<Category, number>; flights: Flight[]; hotels: Record<CityCode, Place>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number; countries: string[]; profile: Profile; covers: Partial<Record<CityCode, string>>;
+  expenses: Expense[]; budget: Record<Category, number>; flights: Flight[]; hotels: Record<CityCode, Place>; fxRate: number; fxDate?: string; checked: string[]; selectedDay: number; countries: string[]; profile: Profile; covers: Partial<Record<CityCode, string>>; shareCode?: string;
   setCover(city: CityCode, uri?: string): void;
   toggleCountry(code: string): void; setProfile(p: Partial<Profile>): void;
   selectDay(i: number): void;
