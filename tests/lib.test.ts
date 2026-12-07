@@ -126,3 +126,14 @@ test('locais do Instagram: 66 itens, cidade e tipo mapeados', async () => {
   assert.equal(s.find(p => p.id === 'loc-9')!.author, '@lesliediazeats · @thenaughtyfork');
   assert.throws(() => parseLocais('{"x":1}'));
 });
+
+import { savedToSuggestions } from '../src/lib/savedSuggestions.ts';
+test('salvos do Instagram aparecem nas sugestões', async () => {
+  const saved = locaisToSaved((await import('../src/data/locais-instagram-dez-2026.ts')).default);
+  const h = { ORL: { name: 'H', lat: 1, lng: 1 }, NYC: { name: 'H', lat: 2, lng: 2 } };
+  const sg = savedToSuggestions(saved, h);
+  assert.equal(sg.length, 66);
+  assert.equal(sg.filter(x => x.city === 'NYC' && x.kind === 'comer').length, 54);
+  assert.equal(sg.find(x => x.id === 'ig-loc-9')!.costUsd, 12.45);
+  assert.ok(sg.every(x => x.approx));
+});
